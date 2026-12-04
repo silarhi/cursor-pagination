@@ -17,7 +17,7 @@ namespace. Two adapters wrap Doctrine's own paginators:
 ## Default
 
 Without the `$adapter` argument, `CursorPagination` uses `DoctrineCursorPaginatorAdapter` when `CursorPaginator`
-exists (doctrine/orm 3.7 and later, 4 included), and `DoctrinePaginatorAdapter` otherwise. Pass an adapter to choose:
+exists (doctrine/orm 3.7 and later), and `DoctrinePaginatorAdapter` otherwise. Pass an adapter to choose:
 
 ```php
 use Silarhi\CursorPagination\Adapter\DoctrinePaginatorAdapter;
@@ -58,3 +58,22 @@ interface PaginatorAdapterInterface
 `CursorPagination` creates a new `Query` for each call: an adapter may change it. `$useOutputWalkers` is the
 `CursorPagination` argument, or the choice made for the count (see [output walkers](/guides/fetch-joins/#output-walkers));
 `null` means Doctrine's default.
+
+## PageResult
+
+`fetchPage()` returns a `Silarhi\CursorPagination\Adapter\PageResult`, a `final readonly` value object:
+
+```php
+public function __construct(
+    array $items, // list<mixed>
+    bool $hasMore,
+)
+```
+
+| Argument   | Description                                                                                                      |
+| ---------- | ---------------------------------------------------------------------------------------------------------------- |
+| `$items`   | The results of the page, in order, as a list: entities, arrays or DTOs. An empty list ends the iteration.        |
+| `$hasMore` | Whether a next page may hold results. `false` ends the iteration after this page, without querying the next one. |
+
+Both are public properties. `DoctrineCursorPaginatorAdapter` sets `$hasMore` from `CursorPaginator::hasNextPage()`,
+`DoctrinePaginatorAdapter` to whether the page is full.

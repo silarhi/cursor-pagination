@@ -43,12 +43,12 @@ Rows that changed or disappeared behind the cursor do not move it.
 ## One page, step by step
 
 <Flow
-    caption="CursorPagination repeats these steps until a page comes back short."
+    caption="CursorPagination repeats these steps until the adapter reports no next page, or a page comes back empty."
     steps={[
         { title: 'Query the page', detail: 'ORDER BY + LIMIT, WHERE after the cursor' },
         { title: 'Read the cursor', detail: 'closures on the last row', accent: true },
         { title: 'Yield the rows', detail: 'one by one or as a chunk' },
-        { title: 'Next page', detail: 'or stop', arrow: 'page full' },
+        { title: 'Next page', detail: 'or stop', arrow: 'more rows' },
     ]}
 />
 

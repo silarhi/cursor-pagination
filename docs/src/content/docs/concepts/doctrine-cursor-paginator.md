@@ -50,7 +50,7 @@ On doctrine/orm 3.7 and later, `CursorPagination` runs its pages through `Cursor
 
 |                                     | `CursorPagination`                                               | Doctrine's `CursorPaginator`                                       |
 | ----------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------ |
-| doctrine/orm                        | 3.0 and later                                                    | 3.7 and later                                                      |
+| doctrine/orm                        | 3.x                                                              | 3.7 and later                                                      |
 | Pages per call                      | all of them, as a generator                                      | one                                                                |
 | Previous page                       | no                                                               | yes                                                                |
 | Cursor for a client                 | no: resume with a `WHERE` condition                              | yes: an encoded string, or a `Cursor`                              |

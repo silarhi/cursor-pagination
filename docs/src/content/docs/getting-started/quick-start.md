@@ -9,22 +9,40 @@ A `CursorPagination` takes three things: a Doctrine `QueryBuilder`, the order of
 collection), and the number of results per page.
 
 ```php
+// src/User/UserBatchProcessor.php
+namespace App\User;
+
+use App\Entity\User;
+use Doctrine\ORM\EntityManagerInterface;
 use Silarhi\CursorPagination\Configuration\OrderConfiguration;
 use Silarhi\CursorPagination\Configuration\OrderConfigurations;
 use Silarhi\CursorPagination\Pagination\CursorPagination;
 
-$queryBuilder = $entityManager
-    ->getRepository(User::class)
-    ->createQueryBuilder('u')
-    ->where('u.enabled = true');
+final class UserBatchProcessor
+{
+    public function __construct(
+        private readonly EntityManagerInterface $entityManager,
+    ) {
+    }
 
-$configurations = new OrderConfigurations(
-    new OrderConfiguration('u.createdAt', static fn (User $user): \DateTimeImmutable => $user->getCreatedAt()),
-    new OrderConfiguration('u.id', static fn (User $user): int => $user->getId()),
-);
+    /**
+     * @return CursorPagination<User>
+     */
+    private function createPagination(): CursorPagination
+    {
+        $queryBuilder = $this->entityManager
+            ->getRepository(User::class)
+            ->createQueryBuilder('u')
+            ->where('u.enabled = true');
 
-/** @var CursorPagination<User> $pagination */
-$pagination = new CursorPagination($queryBuilder, $configurations, 100);
+        $configurations = new OrderConfigurations(
+            new OrderConfiguration('u.createdAt', static fn (User $user): \DateTimeImmutable => $user->getCreatedAt()),
+            new OrderConfiguration('u.id', static fn (User $user): int => $user->getId()),
+        );
+
+        return new CursorPagination($queryBuilder, $configurations, 100);
+    }
+}
 ```
 
 Each `OrderConfiguration` names a DQL field and a closure that reads that field's value from a result: the closures
@@ -39,14 +57,24 @@ Any `ORDER BY` already on the `QueryBuilder` is replaced by the order configurat
 and clear the entity manager once per chunk.
 
 ```php
-// Method 1: get results as chunks (recommended)
-foreach ($pagination->getChunkResults() as $users) {
-    foreach ($users as $user) {
-        $user->setEnabled(false);
-    }
+// src/User/UserBatchProcessor.php
+// ...
 
-    $entityManager->flush();
-    $entityManager->clear();
+final class UserBatchProcessor
+{
+    // ...
+
+    public function disableAll(): void
+    {
+        foreach ($this->createPagination()->getChunkResults() as $users) {
+            foreach ($users as $user) {
+                $user->setEnabled(false);
+            }
+
+            $this->entityManager->flush();
+            $this->entityManager->clear();
+        }
+    }
 }
 ```
 
@@ -59,13 +87,25 @@ would shift the next pages and skip rows; the cursor is not affected. See [how i
 consumed. `CursorPagination` is also iterable directly, with the same results.
 
 ```php
-// Method 2: get results one by one ($pagination is also iterable directly)
-foreach ($pagination->getResults() as $user) {
-    // do something with $user
-}
+// src/User/UserBatchProcessor.php
+// ...
 
-foreach ($pagination as $user) {
-    // same results
+final class UserBatchProcessor
+{
+    // ...
+
+    /**
+     * @return iterable<string>
+     */
+    public function emails(): iterable
+    {
+        foreach ($this->createPagination()->getResults() as $user) {
+            yield $user->getEmail();
+        }
+
+        // or, with the same results:
+        // foreach ($this->createPagination() as $user) { ... }
+    }
 }
 ```
 
@@ -74,8 +114,21 @@ Every iteration starts from the first page, even if a previous one was stopped e
 ## Count
 
 ```php
-$pagination->count();      // total number of results
-$pagination->getNbPages(); // number of pages of 100 results
+// src/User/UserBatchProcessor.php
+// ...
+
+final class UserBatchProcessor
+{
+    // ...
+
+    public function summary(): string
+    {
+        $pagination = $this->createPagination();
+
+        // count(): the total number of results, getNbPages(): the number of pages of 100 results
+        return sprintf('%d users in %d pages', $pagination->count(), $pagination->getNbPages());
+    }
+}
 ```
 
 `CursorPagination` is `Countable`, so `count($pagination)` works too. The count runs once, then is cached by the

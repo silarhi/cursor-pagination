@@ -14,6 +14,9 @@ When you need entities, iterate by chunks and clear the entity manager after eac
 detached; the next page is hydrated from scratch.
 
 ```php
+// src/User/UserBatchProcessor.php
+// ...
+
 foreach ($pagination->getChunkResults() as $users) {
     foreach ($users as $user) {
         // ...
@@ -35,24 +38,47 @@ with no entity, no proxy and nothing in the identity map. The closures of the or
 keyed by the selected field names:
 
 ```php
-$queryBuilder = $entityManager
-    ->getRepository(User::class)
-    ->createQueryBuilder('u')
-    ->select('u.id, u.email, u.createdAt')
-    ->where('u.enabled = true');
+// src/User/UserCsvExporter.php
+namespace App\User;
 
-/** @var CursorPagination<array{id: int, email: string, createdAt: \DateTimeImmutable}> $pagination */
-$pagination = new CursorPagination(
-    $queryBuilder,
-    new OrderConfigurations(
-        new OrderConfiguration('u.createdAt', static fn (array $user): \DateTimeImmutable => $user['createdAt']),
-        new OrderConfiguration('u.id', static fn (array $user): int => $user['id'], isUnique: true),
-    ),
-    1000,
-);
+use App\Entity\User;
+use Doctrine\ORM\EntityManagerInterface;
+use Silarhi\CursorPagination\Configuration\OrderConfiguration;
+use Silarhi\CursorPagination\Configuration\OrderConfigurations;
+use Silarhi\CursorPagination\Pagination\CursorPagination;
 
-foreach ($pagination->getResults() as $user) {
-    fputcsv($output, [$user['id'], $user['email'], $user['createdAt']->format('c')]);
+final class UserCsvExporter
+{
+    public function __construct(
+        private readonly EntityManagerInterface $entityManager,
+    ) {
+    }
+
+    /**
+     * @param resource $output
+     */
+    public function export($output): void
+    {
+        $queryBuilder = $this->entityManager
+            ->getRepository(User::class)
+            ->createQueryBuilder('u')
+            ->select('u.id, u.email, u.createdAt')
+            ->where('u.enabled = true');
+
+        /** @var CursorPagination<array{id: int, email: string, createdAt: \DateTimeImmutable}> $pagination */
+        $pagination = new CursorPagination(
+            $queryBuilder,
+            new OrderConfigurations(
+                new OrderConfiguration('u.createdAt', static fn (array $user): \DateTimeImmutable => $user['createdAt']),
+                new OrderConfiguration('u.id', static fn (array $user): int => $user['id'], isUnique: true),
+            ),
+            1000,
+        );
+
+        foreach ($pagination->getResults() as $user) {
+            fputcsv($output, [$user['id'], $user['email'], $user['createdAt']->format('c')]);
+        }
+    }
 }
 ```
 
@@ -66,6 +92,13 @@ is a result. With a collection join, end the order with a field that is unique p
 rows sharing the cursor at a page boundary are skipped:
 
 ```php
+// src/User/UserGroupExporter.php
+use Silarhi\CursorPagination\Configuration\OrderConfiguration;
+use Silarhi\CursorPagination\Configuration\OrderConfigurations;
+use Silarhi\CursorPagination\Pagination\CursorPagination;
+
+// ...
+
 $queryBuilder = $userRepository->createQueryBuilder('u')
     ->select('u.id AS userId, g.id AS groupId')
     ->join('u.groups', 'g');
@@ -76,14 +109,21 @@ $pagination = new CursorPagination($queryBuilder, new OrderConfigurations(
 ));
 ```
 
-Before 2.3.0, a scalar query with joins needed `fetchJoinCollection: false`, or Doctrine threw `Paginators do not
-support Queries which only yield ScalarResults`. See [fetch joins and collections](/guides/fetch-joins/).
+See [fetch joins and collections](/guides/fetch-joins/).
+
+:::note[Changed in 2.3]
+Scalar queries are detected. Before 2.3, a scalar query with joins needed `fetchJoinCollection: false`, or Doctrine
+threw `Paginators do not support Queries which only yield ScalarResults`.
+:::
 
 ### Counting scalar rows
 
 `count()` counts the rows (`SELECT COUNT(*) FROM … WHERE …`), joined rows included, or the groups of a grouped query.
-Before 2.3.0, it failed on scalar queries with the default output walkers (`Not all identifier properties can be found
-in the ResultSetMapping`), unless `useOutputWalkers: false` was passed.
+
+:::note[Changed in 2.3]
+`count()` counts the rows of a scalar query. Before 2.3, it failed on scalar queries with the default output walkers
+(`Not all identifier properties can be found in the ResultSetMapping`), unless `useOutputWalkers: false` was passed.
+:::
 
 ## Generators
 

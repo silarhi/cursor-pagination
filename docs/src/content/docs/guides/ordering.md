@@ -11,6 +11,12 @@ replaces any `ORDER BY` of the `QueryBuilder`.
 ## OrderConfiguration
 
 ```php
+// src/User/UserBatchProcessor.php
+use App\Entity\User;
+use Silarhi\CursorPagination\Configuration\OrderConfiguration;
+
+// ...
+
 new OrderConfiguration(
     'u.createdAt',                                    // the DQL field
     static fn (User $user) => $user->getCreatedAt(), // reads that field's value from a result
@@ -22,7 +28,7 @@ new OrderConfiguration(
 - **The DQL field** goes in the `ORDER BY` and in the cursor condition, as is: use the alias of the query
   (`u.createdAt`, not `createdAt`). Any other expression (`IDENTITY(p.author)`, a function) is also selected as a
   hidden result variable, `cursor_order_<n>`, which the `ORDER BY` uses: Doctrine's `CursorPaginator` only orders by
-  fields and result variables.
+  fields and result variables. These hidden result variables were added in 2.4.
 - **The closure** receives one result, as the query returns it (an entity, or an array for
   [scalar rows](/guides/scalar-rows/)), and returns the value of the field. It is called on the last row of each page to
   build the cursor, so it must return the value that was read from the database, in a type Doctrine can bind as a
@@ -31,6 +37,12 @@ new OrderConfiguration(
 - **`isUnique`**: see [the isUnique flag](#the-isunique-flag).
 
 ```php
+// src/User/UserBatchProcessor.php
+use App\Entity\User;
+use Silarhi\CursorPagination\Configuration\OrderConfiguration;
+
+// ...
+
 new OrderConfiguration('u.createdAt', static fn (User $user) => $user->getCreatedAt(), orderAscending: false);
 ```
 
@@ -41,6 +53,13 @@ ordered fields at a page boundary, the ones that did not fit in the page are ski
 with a unique field, usually the primary key:
 
 ```php
+// src/User/UserBatchProcessor.php
+use App\Entity\User;
+use Silarhi\CursorPagination\Configuration\OrderConfiguration;
+use Silarhi\CursorPagination\Configuration\OrderConfigurations;
+
+// ...
+
 $configurations = new OrderConfigurations(
     new OrderConfiguration('u.createdAt', static fn (User $user) => $user->getCreatedAt()),
     new OrderConfiguration('u.id', static fn (User $user) => $user->getId()),
@@ -57,6 +76,13 @@ together, so it only rejects an order that has no unique field for sure: when ev
 `OrderConfigurations` does not throw: the check runs when the pagination is iterated.
 
 ```php
+// src/User/UserBatchProcessor.php
+use App\Entity\User;
+use Silarhi\CursorPagination\Configuration\OrderConfiguration;
+use Silarhi\CursorPagination\Configuration\OrderConfigurations;
+
+// ...
+
 // Rejected: iterating the pagination throws a LogicException
 // ("When using a single order configuration, it must be unique")
 new OrderConfigurations(
@@ -78,9 +104,14 @@ new OrderConfigurations(
 ```
 
 The default, `null`, is never checked: an order that ends with a non-unique field without saying so skips rows
-silently. Before 2.3.0, only a single configuration was checked, and only when the second page was fetched.
+silently.
 
 An empty `OrderConfigurations` throws a `LogicException` too: without an order, there is no cursor.
+
+:::note[Changed in 2.3]
+Several configurations all declared `isUnique: false`, and an empty `OrderConfigurations`, throw a `LogicException`.
+Before 2.3, only a single configuration was checked, and only when the second page was fetched.
+:::
 
 ## Avoid nullable fields
 
@@ -105,6 +136,13 @@ lets the database seek to the cursor instead of scanning. With mixed directions,
 `OrderConfigurations` is also a mutable, ordered collection:
 
 ```php
+// src/User/UserBatchProcessor.php
+use App\Entity\User;
+use Silarhi\CursorPagination\Configuration\OrderConfiguration;
+use Silarhi\CursorPagination\Configuration\OrderConfigurations;
+
+// ...
+
 $configurations = new OrderConfigurations();
 $configurations->add(new OrderConfiguration('u.createdAt', static fn (User $user) => $user->getCreatedAt()));
 $configurations[] = new OrderConfiguration('u.id', static fn (User $user) => $user->getId()); // same as add()
@@ -115,3 +153,8 @@ $configurations[0];     // the u.createdAt configuration
 
 The fields are applied in the order they were added. See the [reference](/reference/order-configurations/) for every
 method.
+
+:::note[Changed in 2.1.1]
+`$configurations[] = $configuration` appends, like `add()`. Before 2.1.1, it stored the configuration under an empty
+key, which broke the cursor.
+:::

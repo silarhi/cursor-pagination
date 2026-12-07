@@ -7,10 +7,11 @@ sidebar:
 
 ## Requirements
 
-| Dependency   | Version |
-| ------------ | ------- |
-| PHP          | 8.2+    |
-| doctrine/orm | ^3.0    |
+| Dependency    | Version        |
+| ------------- | -------------- |
+| PHP           | 8.2+           |
+| doctrine/orm  | ^3.0           |
+| doctrine/dbal | ^3.8.2 or ^4.0 |
 
 PHP 8.0 and 8.1, or doctrine/orm 2, need the 1.x releases.
 

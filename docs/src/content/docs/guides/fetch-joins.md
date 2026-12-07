@@ -18,8 +18,7 @@ With `fetchJoinCollection` enabled, each page takes two queries instead:
 2. their rows, collections included: `SELECT … WHERE id IN (…)`.
 
 Without a join that can multiply the root rows, the second query is wasted: a single `SELECT … LIMIT 100` returns the
-same page. The 2.2.0 changelog reports that, on queries without joins, the single query is 4 to 7 times faster on MySQL
-and PostgreSQL.
+same page. On queries without joins, the single query is 4 to 7 times faster on MySQL and PostgreSQL.
 
 ## Automatic detection
 
@@ -29,24 +28,39 @@ The `$fetchJoinCollection` argument defaults to `null`, which picks the strategy
 | -------------------------------------------------------------------------- | -------- | ---------------- |
 | No join, or only to-one joins (`u.company`)                                | disabled | 1                |
 | A collection join (`u.groups`), fetched or only used in the `WHERE` clause | enabled  | 2                |
-| An arbitrary join (`JOIN Group g ON …`)                                    | enabled  | 2                |
+| An arbitrary join (`JOIN Group g WITH …`)                                  | enabled  | 2                |
 | `SELECT DISTINCT u` with collection joins that are not selected            | disabled | 1                |
 | Only scalar fields selected (`SELECT u.id, u.email`)                       | disabled | 1                |
 | An empty page (no result, or after a full last page with `Paginator`)      | either   | 1                |
 
-Before 2.3.0, any join enabled it, even a to-one join. Several root entities (`FROM User u, Group g`) are not supported:
-Doctrine's walkers throw `Cannot count query which selects two FROM components`.
+An arbitrary join is detected whether its condition uses `WITH` or `ON` (doctrine/orm 3.6 and later). Several root
+entities (`FROM User u, Group g`) are not supported: Doctrine's walkers throw
+`Cannot count query which selects two FROM components`.
+
+:::note[Changed in 2.3]
+The detection parses the query. Before 2.3, any join enabled the strategy, even a to-one join.
+:::
+
+:::note[Changed in 2.2]
+`$fetchJoinCollection` defaults to `null`, and its type is `?bool`. Before 2.2, it defaulted to `true`: two queries per
+page, joins or not.
+:::
 
 ## Forcing it
 
 Pass `true` or `false` to override the detection:
 
 ```php
+// src/User/UserBatchProcessor.php
+use Silarhi\CursorPagination\Pagination\CursorPagination;
+
+// ...
+
 $pagination = new CursorPagination($queryBuilder, $configurations, 100, fetchJoinCollection: true);
 ```
 
-- **`true`** keeps the behavior of the versions before 2.2.0, where it was the default.
-- **`false`** runs one query per page. An arbitrary join (`JOIN Profile p ON p.user = u`) that matches one row per
+- **`true`** keeps the behavior of the versions before 2.2, where it was the default.
+- **`false`** runs one query per page. An arbitrary join (`JOIN Profile p WITH p.user = u`) that matches one row per
   root entity at most is the case where it helps.
 
 :::danger[Never false with a collection join]
@@ -74,7 +88,10 @@ A query that only selects scalar fields returns one result per SQL row, joined r
 | `GROUP BY` or `HAVING`, scalar fields or not   | `SELECT COUNT(*) FROM (…)`: one per group                           |
 | Scalar fields, without `GROUP BY`              | `SELECT COUNT(*) FROM … WHERE …`: one per row, joined rows included |
 
-Before 2.3.0, the count was always distinct (`COUNT(DISTINCT id)`), whatever `fetchJoinCollection` was.
+:::note[Changed in 2.3]
+The count query depends on the joins. Before 2.3, it was always distinct (`COUNT(DISTINCT id)`), whatever
+`fetchJoinCollection` was.
+:::
 
 ## Output walkers
 

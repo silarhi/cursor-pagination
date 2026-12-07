@@ -9,7 +9,10 @@ sidebar:
 `CursorPagination::getChunkResults()`. It works on any iterable, generators included, and reads it lazily.
 
 ```php
+// src/Export/ProductExporter.php
 use Silarhi\CursorPagination\Iterator\ChunkIterator;
+
+// ...
 
 $chunks = new ChunkIterator(['a' => 1, 'b' => 2, 'c' => 3], 2);
 

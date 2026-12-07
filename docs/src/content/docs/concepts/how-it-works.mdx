@@ -66,6 +66,11 @@ For each page, `CursorPagination`:
    tell, with `Paginator` a page with fewer rows than `$maxPerPages` is the last one, and a full last page is followed
    by an empty one.
 
+:::note[Changed in 2.4]
+On doctrine/orm 3.7 and later, pages run through Doctrine's `CursorPaginator`, and a full last page is no longer
+followed by a query for an empty page. Before 2.4, every page ran through Doctrine's `Paginator`.
+:::
+
 Without collection joins or arbitrary joins (`JOIN Entity e WITH …`), that is one query per page. With them, the
 fetch-join-collection strategy takes two: see [fetch joins and collections](/guides/fetch-joins/).
 

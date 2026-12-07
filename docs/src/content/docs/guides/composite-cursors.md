@@ -26,6 +26,13 @@ The parameters hold the values the closures read from the last row of the previo
 field uses `<` instead of `>`, and the leading bound uses `<=` instead of `>=`:
 
 ```php
+// src/User/UserBatchProcessor.php
+use App\Entity\User;
+use Silarhi\CursorPagination\Configuration\OrderConfiguration;
+use Silarhi\CursorPagination\Configuration\OrderConfigurations;
+
+// ...
+
 new OrderConfigurations(
     new OrderConfiguration('u.tenantId', static fn (User $user) => $user->getTenantId(), orderAscending: false),
     new OrderConfiguration('u.id', static fn (User $user) => $user->getId()),
@@ -54,7 +61,11 @@ these names in your own query.
 `u.tenantId >= :cursor_parameter_0` is redundant: the `OR` conditions already imply it, so it never changes which rows
 match. It is there for the query planner: a plain range on the leading column lets PostgreSQL seek an index on that
 column instead of scanning it from its first entry on every page. MySQL's range optimizer already handles the `OR` form.
-It is added since 2.2.0, for every order with two fields or more.
+It is added for every order with two fields or more.
+
+:::note[Added in 2.2]
+The leading bound. Before 2.2, the condition was the `OR` expansion alone.
+:::
 
 ## Indexes
 

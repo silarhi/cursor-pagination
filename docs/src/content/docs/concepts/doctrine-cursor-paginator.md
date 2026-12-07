@@ -15,31 +15,68 @@ condition that starts after the last row of the previous page. They serve differ
 opaque cursor string with the page, and sends it back to get the next one, or the previous one.
 
 ```php
+// src/Controller/UserApiController.php
+namespace App\Controller;
+
+use App\Repository\UserRepository;
 use Doctrine\ORM\Tools\Pagination\CursorPaginator;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\Routing\Attribute\Route;
 
-$queryBuilder = $userRepository->createQueryBuilder('u')->orderBy('u.createdAt')->addOrderBy('u.id');
+final class UserApiController extends AbstractController
+{
+    #[Route('/api/users', name: 'api_user_list')]
+    public function list(Request $request, UserRepository $userRepository): JsonResponse
+    {
+        $queryBuilder = $userRepository->createQueryBuilder('u')->orderBy('u.createdAt')->addOrderBy('u.id');
 
-$page = (new CursorPaginator(20))->paginate($queryBuilder, $request->query->get('cursor'));
+        $page = (new CursorPaginator(20))->paginate($queryBuilder, $request->query->get('cursor'));
 
-return [
-    'users' => $page->getItems(),
-    'next' => $page->hasNextPage() ? $page->getNextCursorAsString() : null,
-];
+        return $this->json([
+            'users' => $page->getItems(),
+            'next' => $page->hasNextPage() ? $page->getNextCursorAsString() : null,
+        ]);
+    }
+}
 ```
 
 **`CursorPagination` reads every page in one loop**, for a batch: an export, a migration, a reindexing. It yields the
 rows one by one or by chunks, and fetches the next page on its own.
 
 ```php
-$pagination = new CursorPagination($queryBuilder, new OrderConfigurations(
-    new OrderConfiguration('u.createdAt', static fn (User $user) => $user->getCreatedAt()),
-    new OrderConfiguration('u.id', static fn (User $user) => $user->getId()),
-), 1000);
+// src/User/UserReindexer.php
+namespace App\User;
 
-foreach ($pagination->getChunkResults() as $users) {
-    // ...
-    $entityManager->flush();
-    $entityManager->clear();
+use App\Entity\User;
+use App\Repository\UserRepository;
+use Doctrine\ORM\EntityManagerInterface;
+use Silarhi\CursorPagination\Configuration\OrderConfiguration;
+use Silarhi\CursorPagination\Configuration\OrderConfigurations;
+use Silarhi\CursorPagination\Pagination\CursorPagination;
+
+final class UserReindexer
+{
+    public function __construct(
+        private readonly UserRepository $userRepository,
+        private readonly EntityManagerInterface $entityManager,
+    ) {
+    }
+
+    public function reindexAll(): void
+    {
+        $pagination = new CursorPagination($this->userRepository->createQueryBuilder('u'), new OrderConfigurations(
+            new OrderConfiguration('u.createdAt', static fn (User $user) => $user->getCreatedAt()),
+            new OrderConfiguration('u.id', static fn (User $user) => $user->getId()),
+        ), 1000);
+
+        foreach ($pagination->getChunkResults() as $users) {
+            // ...
+            $this->entityManager->flush();
+            $this->entityManager->clear();
+        }
+    }
 }
 ```
 
@@ -74,16 +111,39 @@ The details below were checked against doctrine/orm 3.7.5 and its `4.0.x` branch
 that changes an ordered field, the cursor moves with the change:
 
 ```php
-$cursor = null;
-do {
-    $page = $paginator->paginate($queryBuilder, $cursor); // ordered by u.number, then u.id
-    foreach ($page as $user) {
-        $user->setNumber($user->getNumber() + 100);
-    }
-    $entityManager->flush();
+// src/User/UserRenumberer.php
+namespace App\User;
 
-    $cursor = $page->hasNextPage() ? $page->getNextCursor() : null; // after the number of the last user changed
-} while (null !== $cursor);
+use App\Repository\UserRepository;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Tools\Pagination\CursorPaginator;
+
+final class UserRenumberer
+{
+    public function __construct(
+        private readonly UserRepository $userRepository,
+        private readonly EntityManagerInterface $entityManager,
+    ) {
+    }
+
+    public function renumber(): void
+    {
+        $paginator = new CursorPaginator(3);
+        $queryBuilder = $this->userRepository->createQueryBuilder('u')->orderBy('u.number')->addOrderBy('u.id');
+
+        $cursor = null;
+        do {
+            $page = $paginator->paginate($queryBuilder, $cursor);
+            foreach ($page as $user) {
+                $user->setNumber($user->getNumber() + 100);
+            }
+            $this->entityManager->flush();
+
+            // read after the number of the last user changed
+            $cursor = $page->hasNextPage() ? $page->getNextCursor() : null;
+        } while (null !== $cursor);
+    }
+}
 ```
 
 With 10 users and pages of 3, this loop reads users 1, 2 and 3, then stops: the next page starts after a number of

@@ -42,6 +42,13 @@ A `final`, ordered collection of `OrderConfiguration`s. It implements `IteratorA
 `ArrayAccess`; the configurations apply in the order they are stored.
 
 ```php
+// src/User/UserBatchProcessor.php
+use App\Entity\User;
+use Silarhi\CursorPagination\Configuration\OrderConfiguration;
+use Silarhi\CursorPagination\Configuration\OrderConfigurations;
+
+// ...
+
 $configurations = new OrderConfigurations(
     new OrderConfiguration('u.createdAt', static fn (User $user) => $user->getCreatedAt()),
     new OrderConfiguration('u.id', static fn (User $user) => $user->getId()),
@@ -63,6 +70,9 @@ with `...`. PHP accepts named arguments there, but semantic versioning does not 
 ### Array access
 
 ```php
+// src/User/UserBatchProcessor.php
+// ...
+
 $configurations[] = $configuration;  // appends, like add()
 $configurations[0] = $configuration; // replaces the configuration at key 0
 $configurations[0];                  // reads it
@@ -71,4 +81,11 @@ unset($configurations[1]);           // removes it, without renumbering the keys
 ```
 
 Setting anything other than an `OrderConfiguration`, or setting one at an offset that is not an integer, throws an
-`InvalidArgumentException`. The keys name the cursor parameters (`:cursor_parameter_<key>`).
+`InvalidArgumentException`: see [exceptions](/reference/exceptions/#orderconfigurations). The keys name the cursor
+parameters (`:cursor_parameter_<key>`).
+
+:::note[Changed in 2.1.1]
+`$configurations[] = $configuration` appends. Before 2.1.1, it stored the configuration under an empty key, which
+broke the cursor, and a value other than an `OrderConfiguration` was stored without error. An offset that is not an integer throws since 2.2; before, it
+was accepted.
+:::

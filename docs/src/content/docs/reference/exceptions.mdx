@@ -1,0 +1,53 @@
+---
+title: Exceptions
+description: The exceptions thrown by CursorPagination and OrderConfigurations, and the methods that throw them.
+sidebar:
+    order: 5
+---
+
+import Since from '@silarhi/docs-kit/components/Since.astro'
+
+The library defines no exception class of its own: it throws PHP's `LogicException` and `InvalidArgumentException`.
+They all mean a misconfiguration to fix in your code, not a failure to retry.
+
+## CursorPagination
+
+`CursorPagination` throws a `LogicException` before any row is read, for a configuration that would skip rows, or read
+the first page again and again. The constructor never throws: the checks run when the pagination is used.
+
+| Message                                                                | Cause                                                                                     | Thrown by           |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------- |
+| `At least one order configuration is required.`                        | <Since version="2.3" /> Empty `OrderConfigurations`.                                      | iterating           |
+| `When using a single order configuration, it must be unique`           | <Since version="2.3" type="changed" /> A single configuration declared `isUnique: false`. | iterating           |
+| `The order configurations are all declared non-unique: …`              | <Since version="2.3" /> Several configurations, all declared `isUnique: false`.           | iterating           |
+| `The query builder must not have a first result (setFirstResult()): …` | <Since version="2.3" /> `setFirstResult()` was called on the `QueryBuilder`.              | iterating, counting |
+| `CursorPagination only supports SELECT queries.`                       | <Since version="2.3" /> The `QueryBuilder` builds an `UPDATE` or `DELETE` query.          | counting            |
+
+**Iterating** is the first iteration of `getResults()`, `getIterator()` (a `foreach` on the pagination) or
+`getChunkResults()`: they return generators, so calling them throws nothing until the first result is requested.
+**Counting** is `count()`, `count($pagination)` or `getNbPages()`.
+
+Iterating an `UPDATE` or `DELETE` query fails before that check, with Doctrine's own exception (`Setting a limit is
+not supported for delete or update queries.` with the default adapters).
+
+:::note[Changed in 2.3]
+The check of a single configuration declared `isUnique: false`, added in 1.1, runs before the first page. Before 2.3,
+it ran when the second page was fetched. See [the isUnique flag](/guides/ordering/#the-isunique-flag).
+:::
+
+## OrderConfigurations
+
+Array access bypasses the native types of `add()`, so `offsetSet()` checks them and throws an
+`InvalidArgumentException`:
+
+| Message                                                    | Cause                                                                                                           |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `Expected an instance of "…\OrderConfiguration", got "…".` | <Since version="2.1.1" /> `$configurations[0] = $value`, `$value` not an `OrderConfiguration`.                  |
+| `Expected an int offset, got "…".`                         | <Since version="2.2" /> `$configurations['createdAt'] = $configuration`: the keys number the cursor parameters. |
+
+The constructor and `add()` only accept `OrderConfiguration`s: PHP throws a `TypeError` for anything else.
+
+## Doctrine's exceptions
+
+The exceptions of Doctrine and of your [adapter](/reference/adapters/) are not wrapped: an invalid DQL query, a query
+with several root entities (`Cannot count query which selects two FROM components`), a database error.

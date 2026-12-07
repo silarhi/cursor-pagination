@@ -5,6 +5,11 @@ sidebar:
     order: 4
 ---
 
+:::note[Added in 2.4]
+Adapters, and the `$adapter` argument of `CursorPagination`. Before 2.4, every page and count ran through Doctrine's
+`Paginator`.
+:::
+
 `CursorPagination` builds the query of each page, its order and its cursor condition. Running it, limited to
 `$maxPerPages` results, and counting the results, is the job of an adapter, in the `Silarhi\CursorPagination\Adapter`
 namespace. Two adapters wrap Doctrine's own paginators:
@@ -20,7 +25,11 @@ Without the `$adapter` argument, `CursorPagination` uses `DoctrineCursorPaginato
 exists (doctrine/orm 3.7 and later), and `DoctrinePaginatorAdapter` otherwise. Pass an adapter to choose:
 
 ```php
+// src/User/UserBatchProcessor.php
 use Silarhi\CursorPagination\Adapter\DoctrinePaginatorAdapter;
+use Silarhi\CursorPagination\Pagination\CursorPagination;
+
+// ...
 
 $pagination = new CursorPagination($queryBuilder, $configurations, 100, adapter: new DoctrinePaginatorAdapter());
 ```
@@ -35,7 +44,8 @@ Both give the same results. They differ in the queries they run:
   [counting](/guides/fetch-joins/#counting).
 
 `CursorPaginator` is called without a Doctrine cursor: `CursorPagination` keeps its own cursor condition, which handles
-any order expression, and reads its values with the closures of the order configurations, scalar rows included. See [Doctrine's CursorPaginator](/concepts/doctrine-cursor-paginator/) for how the two compare.
+any order expression, and reads its values with the closures of the order configurations, scalar rows included. See
+[Doctrine's CursorPaginator](/concepts/doctrine-cursor-paginator/) for how the two compare.
 
 ## PaginatorAdapterInterface
 
@@ -77,3 +87,65 @@ public function __construct(
 
 Both are public properties. `DoctrineCursorPaginatorAdapter` sets `$hasMore` from `CursorPaginator::hasNextPage()`,
 `DoctrinePaginatorAdapter` to whether the page is full.
+
+## Write an adapter
+
+Implement `PaginatorAdapterInterface` to run the queries another way, or decorate one of the two adapters: they are
+`final`. This adapter logs how long each page takes, and leaves the work to the adapter it wraps:
+
+```php
+// src/Pagination/LoggingPaginatorAdapter.php
+namespace App\Pagination;
+
+use Doctrine\ORM\Query;
+use Psr\Log\LoggerInterface;
+use Silarhi\CursorPagination\Adapter\PageResult;
+use Silarhi\CursorPagination\Adapter\PaginatorAdapterInterface;
+
+final class LoggingPaginatorAdapter implements PaginatorAdapterInterface
+{
+    public function __construct(
+        private readonly PaginatorAdapterInterface $inner,
+        private readonly LoggerInterface $logger,
+    ) {
+    }
+
+    public function fetchPage(Query $query, int $maxResults, bool $fetchJoinCollection, ?bool $useOutputWalkers): PageResult
+    {
+        $start = hrtime(true);
+        $page = $this->inner->fetchPage($query, $maxResults, $fetchJoinCollection, $useOutputWalkers);
+
+        $this->logger->info('Fetched {count} results in {duration} ms.', [
+            'count' => \count($page->items),
+            'duration' => (hrtime(true) - $start) / 1e6,
+        ]);
+
+        return $page;
+    }
+
+    public function count(Query $query, ?bool $useOutputWalkers): int
+    {
+        return $this->inner->count($query, $useOutputWalkers);
+    }
+}
+```
+
+Pass it to the `$adapter` argument, around the adapter of your doctrine/orm version:
+
+```php
+// src/User/UserBatchProcessor.php
+use App\Pagination\LoggingPaginatorAdapter;
+use Silarhi\CursorPagination\Adapter\DoctrineCursorPaginatorAdapter;
+use Silarhi\CursorPagination\Pagination\CursorPagination;
+
+// ...
+
+$pagination = new CursorPagination(
+    $queryBuilder,
+    $configurations,
+    100,
+    adapter: new LoggingPaginatorAdapter(new DoctrineCursorPaginatorAdapter(), $logger),
+);
+```
+
+An adapter's exceptions reach the caller of `CursorPagination` unchanged: see [exceptions](/reference/exceptions/).

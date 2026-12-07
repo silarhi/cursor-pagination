@@ -37,7 +37,8 @@ public function __construct(
 
 ## Exceptions
 
-These misconfigurations throw a `LogicException` before any row is read. All but the last one would skip rows.
+These misconfigurations throw a `LogicException` before any row is read. Without them, an empty `OrderConfigurations`
+would fetch the first page again and again, and the next three would skip rows.
 
 | Message                                                                | Cause                                                                                                                                      |
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |

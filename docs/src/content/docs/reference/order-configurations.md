@@ -48,8 +48,8 @@ $configurations = new OrderConfigurations(
 );
 ```
 
-The constructor is variadic and does not accept named arguments: pass the configurations positionally, or spread an
-array with `...`.
+The constructor is variadic and marked `@no-named-arguments`: pass the configurations positionally, or spread an array
+with `...`. PHP accepts named arguments there, but semantic versioning does not cover them.
 
 | Method                                           | Description                                             |
 | ------------------------------------------------ | ------------------------------------------------------- |

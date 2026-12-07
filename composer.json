@@ -36,7 +36,7 @@
         "doctrine/data-fixtures": "^2.2.2",
         "doctrine/persistence": "^3.3.1 || ^4.0",
         "ergebnis/composer-normalize": "^2.59.0",
-        "friendsofphp/php-cs-fixer": "^3.95.32",
+        "friendsofphp/php-cs-fixer": "^3.95.33",
         "phpstan/extension-installer": "^1.4.4",
         "phpstan/phpstan": "^2.3.7",
         "phpstan/phpstan-strict-rules": "^2.1.3",

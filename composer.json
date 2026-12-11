@@ -64,7 +64,14 @@
         "audit": {
             "block-insecure": false
         },
-        "bump-after-update": "dev",
+        "preferred-install": {
+            "*": "dist"
+        },
         "sort-packages": true
+    },
+    "scripts": {
+        "bump:tools": "@composer bump ergebnis/composer-normalize friendsofphp/php-cs-fixer phpstan/* phpunit/phpunit rector/rector vimeo/psalm",
+        "test": "phpunit",
+        "test:coverage": "phpunit"
     }
 }

@@ -23,6 +23,12 @@
             "matchManagers": ["composer"],
             "matchPackageNames": ["doctrine/orm"],
             "rangeStrategy": "widen"
+        },
+        {
+            "description": "The PHP floor is a support decision, not a dependency update",
+            "matchManagers": ["composer"],
+            "matchDepNames": ["php"],
+            "enabled": false
         }
     ]
 }

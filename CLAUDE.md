@@ -14,7 +14,7 @@ composer install
 
 # Run tests (SQLite in memory, no database to set up)
 vendor/bin/phpunit
-vendor/bin/phpunit tests/Pagination/CursorPaginationTest.php  # Single file
+vendor/bin/phpunit tests/Pagination/Adapter/CursorPaginator/CursorPaginationTest.php  # Single file
 vendor/bin/phpunit --filter testFetchJoinCollection           # Single method
 
 # Static analysis
@@ -77,13 +77,13 @@ composer normalize --dry-run
 ## Dependency Constraints
 
 - `doctrine/orm` stays `^3.0`: the lowest-dependencies CI job tests its minimal version, and Renovate only widens it for new majors (`rangeStrategy: widen`). Never raise its floor.
-- doctrine/orm 3.7 deprecates `Doctrine\ORM\Tools\Pagination\Paginator` (removed in 4.0, replaced by `OffsetPaginator`), which `CursorPagination` builds every page and count on. Never merge a Renovate PR widening `doctrine/orm` to `^4` blindly: the library must first stop depending on `Paginator` (work in progress on the `feat/doctrine-orm-4-adapters` branch).
+- doctrine/orm 3.7 deprecates `Doctrine\ORM\Tools\Pagination\Paginator` (removed in 4.0, replaced by `OffsetPaginator`). Since 2.4.0 `CursorPagination` runs its page and count queries through a `PaginatorAdapterInterface` (`src/Adapter/`): `DoctrineCursorPaginatorAdapter` (Doctrine's `CursorPaginator`) is the default whenever it exists (doctrine/orm 3.7+), `DoctrinePaginatorAdapter` (`Paginator`) before 3.7. The library is ready for doctrine/orm 4, but the constraint is widened only once 4.0 is released and tested: never merge a Renovate PR widening `doctrine/orm` to `^4` blindly, since CI can't install doctrine/orm 4 until doctrine/data-fixtures supports it (see Testing).
 - QA tools are bumped to their latest releases. `config.bump-after-update: "dev"` also raises the other dev dependencies (`symfony/cache`, `doctrine/data-fixtures`) on a full `composer update`: check those floors before committing a `composer.json` touched by an update.
 - `composer.lock` is not committed.
 
 ## API Documentation
 
-**Always update documentation when adding or modifying public API**: `CursorPagination` (constructor arguments,
+Update the documentation when adding or modifying public API: `CursorPagination` (constructor arguments,
 methods), `OrderConfiguration`, `OrderConfigurations`, `ChunkIterator`, the generated cursor condition, exceptions.
 
 1. **`docs/`** — the documentation site (cursor-pagination.silarhi.dev, Starlight with `@silarhi/docs-kit`): guides
@@ -98,5 +98,5 @@ methods), `OrderConfiguration`, `OrderConfigurations`, `ChunkIterator`, the gene
 
 ## Changelog & Releases
 
-- **`CHANGELOG.md`** follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Every user-facing change gets an entry in the top section, titled with the next release, never a bare `[Unreleased]`: the next minor (e.g. `[2.3.0] - Unreleased`), or the next major for a BC break. Prefix breaking changes with **BC break:** and say what users must change. Skip dependency bumps, CI and tooling changes.
+- **`CHANGELOG.md`** follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Every user-facing change gets an entry in the top section, titled with the next release, never a bare `[Unreleased]`: the next minor (`## [X.Y.Z] - Unreleased`), or the next major for a BC break. Prefix breaking changes with **BC break:** and say what users must change. Skip dependency bumps, CI and tooling changes.
 - **Releases**: date the section and point its compare link at the tag (`compare/<previous>...<tag>`, no `v` prefix), then tag `X.Y.Z` on `origin/main` once CI is green, with a GitHub release whose notes follow that section. Packagist updates from the GitHub hook.

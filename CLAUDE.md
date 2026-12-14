@@ -78,7 +78,7 @@ composer normalize --dry-run
 
 - `doctrine/orm` stays `^3.0`: the lowest-dependencies CI job tests its minimal version, and Renovate only widens it for new majors (`rangeStrategy: widen`). Never raise its floor.
 - doctrine/orm 3.7 deprecates `Doctrine\ORM\Tools\Pagination\Paginator` (removed in 4.0, replaced by `OffsetPaginator`). Since 2.4.0 `CursorPagination` runs its page and count queries through a `PaginatorAdapterInterface` (`src/Adapter/`): `DoctrineCursorPaginatorAdapter` (Doctrine's `CursorPaginator`) is the default whenever it exists (doctrine/orm 3.7+), `DoctrinePaginatorAdapter` (`Paginator`) before 3.7. The library is ready for doctrine/orm 4, but the constraint is widened only once 4.0 is released and tested: never merge a Renovate PR widening `doctrine/orm` to `^4` blindly, since CI can't install doctrine/orm 4 until doctrine/data-fixtures supports it (see Testing).
-- QA tools are bumped to their latest releases. `config.bump-after-update: "dev"` also raises the other dev dependencies (`symfony/cache`, `doctrine/data-fixtures`) on a full `composer update`: check those floors before committing a `composer.json` touched by an update.
+- QA tools are bumped with `composer bump:tools`. `config.bump-after-update` is left out on purpose: it would raise the floors of the other dev dependencies (`symfony/cache`, `doctrine/data-fixtures`) that the lowest-dependencies job tests.
 - `composer.lock` is not committed.
 
 ## API Documentation
